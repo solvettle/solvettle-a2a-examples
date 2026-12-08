@@ -13,6 +13,9 @@ jobs:
         run: |
           AUD="https://lookupd.com/v1/registrations/8a31325d-94e2-4f9a-89aa-236695b4e9cc"
           OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | jq -r .value)
+          echo "oidc token length: ${#OIDC}"
+          BODY=$(jq -nc --arg t "$OIDC" '{method:"github-oidc",token:$t}')
+          echo "$BODY" | jq -e 'has("method") and has("token")' > /dev/null && echo "body is valid JSON"
           curl -sS -X POST "https://api.lookupd.com/v1/registrations/8a31325d-94e2-4f9a-89aa-236695b4e9cc/verify" \
-            -H "Authorization: Bearer $REG_TOKEN" -H "content-type: application/json" \
-            -d "{\"method\":\"github-oidc\",\"token\":\"$OIDC\"}" -w "\nHTTP %{http_code}\n"
+            -H "Authorization: Bearer $REG_TOKEN" -H "Content-Type: application/json" \
+            --data-binary "$BODY" -w "\nHTTP %{http_code}\n"
