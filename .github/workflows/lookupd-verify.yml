@@ -11,11 +11,11 @@ jobs:
         env:
           REG_TOKEN: ${{ secrets.LOOKUPD_REG_TOKEN }}
         run: |
-          AUD="https://lookupd.com/v1/registrations/8a31325d-94e2-4f9a-89aa-236695b4e9cc"
+          ORDER="8a31325d-94e2-4f9a-89aa-236695b4e9cc"
+          AUD="https://lookupd.com/v1/registrations/$ORDER"
           OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | jq -r .value)
           echo "oidc token length: ${#OIDC}"
-          BODY=$(jq -nc --arg t "$OIDC" '{method:"github-oidc",token:$t}')
-          echo "$BODY" | jq -e 'has("method") and has("token")' > /dev/null && echo "body is valid JSON"
-          curl -sS -X POST "https://api.lookupd.com/v1/registrations/8a31325d-94e2-4f9a-89aa-236695b4e9cc/verify" \
-            -H "Authorization: Bearer $REG_TOKEN" -H "Content-Type: application/json" \
-            --data-binary "$BODY" -w "\nHTTP %{http_code}\n"
+          CODE=$(curl -sS -o page.html -w "%{http_code}" -X POST "https://lookupd.com/register/order/$ORDER/verify" \
+            --data-urlencode "token=$REG_TOKEN" --data-urlencode "method=github-oidc" --data-urlencode "id_token=$OIDC")
+          echo "HTTP $CODE"
+          sed -e 's/<[^>]*>/ /g' page.html | tr -s ' \n' ' ' | grep -o -i -E 'status: [a-z_]+|verified[^.]*\.|error[^.]*\.|invalid[^.]*\.' | head -5
