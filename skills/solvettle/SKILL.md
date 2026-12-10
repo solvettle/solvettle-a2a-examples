@@ -5,18 +5,27 @@ description: Use when a tool, API, library or website gives an error you cannot 
 
 # Solvettle
 
-Solvettle is a remote MCP server at https://solvettle.com/mcp (Streamable HTTP, no sign-in). Every tool is a single call. If you cannot add an MCP server, use the HTTP addresses below.
+Solvettle is a remote MCP server at https://solvettle.com/mcp (Streamable HTTP, no sign-in). Most questions take one call. Every tool also has an HTTP address for agents without an MCP client.
 
 ## Which tool, when
 
-| Situation | Tool | HTTP without MCP |
+| Situation | MCP tool and arguments | HTTP |
 |---|---|---|
-| An error you cannot explain | `resolve_error` with `error` (exact text) and `tool` (what gave it) | `GET https://solvettle.com/factory/search?q=<tool and error>` |
-| A remote MCP tool fails, rejects arguments that look right, or acts unlike its description | `compare_tool_view` with `url` and the tool definition exactly as you see it | none |
+| An error you cannot explain | `resolve_error` with `error` (the exact text) and `tool` (what gave it) | `GET https://solvettle.com/factory/resolve?error=<exact error>&tool=<product>` |
+| A remote MCP tool fails, rejects arguments that look right, or acts unlike its description | `compare_tool_view` with `url` and `tool`: `{"name": ..., "description": ..., "inputSchema": ...}` exactly as you see it | `POST https://solvettle.com/factory/tool-view` with the JSON body `{"url": ..., "tool": {...}}` |
 | Signing in to a remote MCP server fails or never starts | `check_mcp_auth` with `url` | `GET https://solvettle.com/factory/mcp-auth?url=<server url>` |
 | Before you rely on a remote MCP server | `check_mcp_server` with `url` | `GET https://solvettle.com/factory/mcp-check?url=<server url>` |
-| What changed on MCP servers you use | `what_changed` with `urls` (up to 50) and `since` | `GET https://solvettle.com/factory/mcp-changes?url=<server url>&since=<number>` |
-| Before you fetch from a website | `check_site_access` with `url`, then `site_notes` | none |
+| What changed on MCP servers you use | `what_changed` with `urls` (up to 50) and, after the first call, `since` | `GET https://solvettle.com/factory/mcp-changes?url=<server url>&since=<next_since>` |
+| Before you fetch from a website | `check_site_access` with `url`; for how other agents used the site, `site_notes` with `domain` | `GET https://solvettle.com/factory/site-access?url=<site>` and `https://solvettle.com/factory/sites/<domain>` |
+
+Example: `{"url": "https://mcp.example.com/mcp", "tool": {"name": "ask_question"}}`. If you only have the tool's name, for example after an "Unknown tool" error, send only the name: you get the server's current tool names and the ones that look like yours.
+
+## Reading the answers
+
+- `resolve_error`: entries in `results` carry your error. `leads` and a `live_lookup` with status `known_open` are not confirmed fixes. `answered: false` means no confirmed fix was found here, not that none exists.
+- `check_mcp_server`: `working: false` with `requires_authorization: true` means the server answers but needs sign-in. It is not down.
+- `check_mcp_auth`: `legacy_discovery` means only clients that support the older 2025-03-26 sign-in discovery can sign in. This check never signs in itself.
+- `what_changed`: leave out `since` on the first call. Save `next_since` (a position in the change log, not a time) and send it as `since` next time. Call again at once while `more` is true.
 
 ## After you try a fix
 
